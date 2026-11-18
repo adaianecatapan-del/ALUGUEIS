@@ -498,6 +498,17 @@ def extrato_lancamento_excluir(id):
     return redirect(url_for('inquilinos'))
 
 
+def _parcelas_acordo_periodo(conn, prefixo):
+    """Parcelas de acordo com vencimento ou pagamento no período (prefixo 'YYYY' ou 'YYYY-MM')."""
+    return conn.execute('''
+        SELECT p.*, a.devedor, a.credor, a.processo
+        FROM parcelas_acordo p
+        JOIN acordos a ON p.acordo_id = a.id
+        WHERE p.vencimento_previsto LIKE ? OR p.data_pagamento LIKE ?
+        ORDER BY COALESCE(p.data_pagamento, p.vencimento_previsto), p.id
+    ''', (f'{prefixo}%', f'{prefixo}%')).fetchall()
+
+
 def _fmt_brl(valor):
     return f"{valor:,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
 
@@ -1073,12 +1084,14 @@ def relatorio_mensal():
             WHERE mes_referencia = ?
         ''', (mes_referencia,)).fetchone()
 
+        parcelas_acordo = _parcelas_acordo_periodo(conn, mes_referencia)
         conn.close()
 
         return render_template('relatorio_mensal_print.html',
             mes_referencia=mes_referencia,
             pagamentos=pagamentos,
             resumo=resumo,
+            parcelas_acordo=parcelas_acordo,
             hoje=date.today().isoformat()
         )
     except Exception as e:
@@ -1161,8 +1174,10 @@ def relatorios():
             ORDER BY mes_referencia
         ''', (filtro_inquilino, f'{ano}%')).fetchall()
 
+    parcelas_acordo = _parcelas_acordo_periodo(conn, str(ano))
     conn.close()
     return render_template('relatorios.html',
+        parcelas_acordo=parcelas_acordo,
         resumo_mensal=resumo_mensal,
         inadimplentes=inadimplentes,
         anos_disponiveis=[r['ano'] for r in anos_disponiveis],

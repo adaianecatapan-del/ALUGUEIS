@@ -511,6 +511,50 @@
     </div>
     {% endif %}
 
+    <!-- Acordos Judiciais -->
+    {% if parcelas_acordo %}
+    <div class="section-title">Acordos Judiciais</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Devedor</th>
+          <th>Parcela</th>
+          <th class="text-center">Vencimento</th>
+          <th class="text-end">Total Corrigido</th>
+          <th class="text-end">Honorários</th>
+          <th class="text-end">Líquido</th>
+          <th class="text-center">Situação</th>
+          <th class="text-center">Pago em</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in parcelas_acordo %}
+        <tr>
+          <td><strong>{{ a.devedor }}</strong><br><span style="font-size: 10px; color: #666;">Credor: {{ a.credor }}</span></td>
+          <td>{{ a.descricao }}</td>
+          <td class="text-center" style="font-size: 10px;">{% if a.vencimento_previsto %}{{ a.vencimento_previsto[8:10] }}/{{ a.vencimento_previsto[5:7] }}/{{ a.vencimento_previsto[0:4] }}{% else %}—{% endif %}</td>
+          <td class="text-end currency">R$ {{ "%.2f"|format(a.total_corrigido or 0) }}</td>
+          <td class="text-end currency text-danger">-R$ {{ "%.2f"|format(a.honorarios or 0) }}</td>
+          <td class="text-end currency text-success"><strong>R$ {{ "%.2f"|format(a.liquido_credor or 0) }}</strong></td>
+          <td class="text-center">
+            {% if a.situacao == 'PAGO' %}<span class="badge badge-pago">PAGO</span>{% else %}<span class="badge badge-pendente">ABERTO</span>{% endif %}
+          </td>
+          <td class="text-center" style="font-size: 10px;">{% if a.data_pagamento %}{{ a.data_pagamento[8:10] }}/{{ a.data_pagamento[5:7] }}/{{ a.data_pagamento[0:4] }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3"><strong>TOTAL ACORDOS</strong></td>
+          <td class="text-end currency"><strong>R$ {{ "%.2f"|format(parcelas_acordo | sum(attribute='total_corrigido')) }}</strong></td>
+          <td class="text-end currency text-danger"><strong>-R$ {{ "%.2f"|format(parcelas_acordo | sum(attribute='honorarios')) }}</strong></td>
+          <td class="text-end currency text-success"><strong>R$ {{ "%.2f"|format(parcelas_acordo | sum(attribute='liquido_credor')) }}</strong></td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+    {% endif %}
+
     <!-- Rodapé -->
     <div style="margin-top: 40px; text-align: center; border-top: 1px solid #ddd; padding-top: 20px; color: #999; font-size: 11px;">
       <p>Relatório gerado automaticamente pelo Sistema de Controle de Aluguel</p>

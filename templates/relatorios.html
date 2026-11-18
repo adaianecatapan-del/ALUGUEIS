@@ -278,6 +278,58 @@
   </div>
 </div>
 
+<!-- Acordos Judiciais -->
+{% if parcelas_acordo %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold border-0 bg-light">
+    <i class="bi bi-file-earmark-text me-2"></i>Acordos Judiciais — {{ ano_selecionado }}
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Devedor</th>
+            <th>Parcela</th>
+            <th class="text-center">Vencimento</th>
+            <th class="text-end">Total Corrigido</th>
+            <th class="text-end">Honorários</th>
+            <th class="text-end">Líquido</th>
+            <th class="text-center">Situação</th>
+            <th class="text-center">Pago em</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in parcelas_acordo %}
+          <tr>
+            <td><strong>{{ a.devedor }}</strong></td>
+            <td>{{ a.descricao }}</td>
+            <td class="text-center">{% if a.vencimento_previsto %}{{ a.vencimento_previsto[8:10] }}/{{ a.vencimento_previsto[5:7] }}/{{ a.vencimento_previsto[0:4] }}{% else %}—{% endif %}</td>
+            <td class="text-end">R$ {{ "%.2f"|format(a.total_corrigido or 0) }}</td>
+            <td class="text-end text-danger">-R$ {{ "%.2f"|format(a.honorarios or 0) }}</td>
+            <td class="text-end text-success fw-bold">R$ {{ "%.2f"|format(a.liquido_credor or 0) }}</td>
+            <td class="text-center">
+              {% if a.situacao == 'PAGO' %}<span class="badge badge-pago">PAGO</span>{% else %}<span class="badge badge-pendente">ABERTO</span>{% endif %}
+            </td>
+            <td class="text-center small">{% if a.data_pagamento %}{{ a.data_pagamento[8:10] }}/{{ a.data_pagamento[5:7] }}/{{ a.data_pagamento[0:4] }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="table-light fw-bold">
+          <tr>
+            <td colspan="3">TOTAL</td>
+            <td class="text-end">R$ {{ "%.2f"|format(parcelas_acordo | sum(attribute='total_corrigido')) }}</td>
+            <td class="text-end text-danger">-R$ {{ "%.2f"|format(parcelas_acordo | sum(attribute='honorarios')) }}</td>
+            <td class="text-end text-success">R$ {{ "%.2f"|format(parcelas_acordo | sum(attribute='liquido_credor')) }}</td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <!-- Inadimplentes -->
 {% if inadimplentes %}
 <div class="card">
