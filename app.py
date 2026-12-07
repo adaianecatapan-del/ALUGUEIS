@@ -216,6 +216,14 @@ def _criar_pintura_payments(conn, inq_id, taxa_pintura, data_inicio, data_fim, p
                 (inq_id, data[:7], valor, valor, data, status, obs))
 
 
+def _data_vencimento(mes_ref, dia, mes_vencido):
+    """Vencimento do mês de referência; quem paga o mês vencido vence no mês seguinte."""
+    ano, mes = map(int, mes_ref.split('-'))
+    if mes_vencido:
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+    return date(ano, mes, min(dia or 5, calendar.monthrange(ano, mes)[1])).isoformat()
+
+
 def _salvar_contrato(inq_id):
     file = request.files.get('contrato_arquivo')
     if file and file.filename:
@@ -394,7 +402,7 @@ def inquilino_novo():
                   'aluguel', 'taxa_pintura', 'dia_vencimento'] +
                 _encargo_cols() +
                 ['taxa_administracao_valor_fixo', 'saldo_anterior', 'saldo_anterior_obs',
-                 'pintura_forma', 'pintura_n_parcelas', 'pintura_mes_inicio',
+                 'pintura_forma', 'pintura_n_parcelas', 'pintura_mes_inicio', 'paga_mes_vencido',
                  'data_ultimo_reajuste', 'observacao'])
         vals = ([request.form['nome'], request.form.get('cpf'), request.form.get('telefone'),
                   request.form.get('email'), request.form.get('imovel_id') or None,
@@ -408,6 +416,7 @@ def inquilino_novo():
                  pintura_forma,
                  int(request.form.get('pintura_n_parcelas') or 1),
                  int(request.form.get('pintura_mes_inicio') or 1),
+                 1 if request.form.get('paga_mes_vencido') else 0,
                  data_inicio, request.form.get('observacao')])
         placeholders = ','.join(['?'] * len(cols))
         cursor = conn.execute(
@@ -445,7 +454,7 @@ def inquilino_editar(id):
                   'aluguel', 'taxa_pintura', 'dia_vencimento'] +
                 _encargo_cols() +
                 ['taxa_administracao_valor_fixo', 'saldo_anterior', 'saldo_anterior_obs',
-                 'pintura_forma', 'pintura_n_parcelas', 'pintura_mes_inicio',
+                 'pintura_forma', 'pintura_n_parcelas', 'pintura_mes_inicio', 'paga_mes_vencido',
                  'data_ultimo_reajuste', 'ativo', 'observacao'])
         vals = ([request.form['nome'], request.form.get('cpf'), request.form.get('telefone'),
                   request.form.get('email'), request.form.get('imovel_id') or None,
@@ -458,10 +467,21 @@ def inquilino_editar(id):
                  pintura_forma,
                  int(request.form.get('pintura_n_parcelas') or 1),
                  int(request.form.get('pintura_mes_inicio') or 1),
+                 1 if request.form.get('paga_mes_vencido') else 0,
                  data_ultimo_reajuste, 1 if request.form.get('ativo') else 0,
                  request.form.get('observacao')])
         set_clause = ', '.join(f'{c}=?' for c in cols)
         conn.execute(f"UPDATE inquilinos SET {set_clause} WHERE id=?", vals + [id])
+        mes_vencido = 1 if request.form.get('paga_mes_vencido') else 0
+        if mes_vencido != (inquilino['paga_mes_vencido'] or 0):
+            abertos = conn.execute(
+                "SELECT id, mes_referencia FROM pagamentos WHERE inquilino_id=? AND status!='pago' "
+                "AND COALESCE(observacao,'') NOT IN ('pintura-inicio','pintura-fim')", (id,)
+            ).fetchall()
+            for p in abertos:
+                venc = _data_vencimento(p['mes_referencia'], int(request.form.get('dia_vencimento') or 5), mes_vencido)
+                status = 'atrasado' if venc < date.today().isoformat() else 'pendente'
+                conn.execute('UPDATE pagamentos SET data_vencimento=?, status=? WHERE id=?', (venc, status, p['id']))
         contrato_arquivo = _salvar_contrato(id)
         if contrato_arquivo:
             conn.execute('UPDATE inquilinos SET contrato_arquivo=? WHERE id=?', (contrato_arquivo, id))
@@ -718,9 +738,7 @@ def pagamento_gerar():
                 (iid, mes_ref)
             ).fetchone()
             if not existe and inq:
-                ultimo_dia = calendar.monthrange(ano, mes)[1]
-                dia_venc = min(inq['dia_vencimento'], ultimo_dia)
-                data_venc = f"{ano:04d}-{mes:02d}-{dia_venc:02d}"
+                data_venc = _data_vencimento(mes_ref, inq['dia_vencimento'], inq['paga_mes_vencido'])
 
                 total = inq['aluguel'] or 0
                 pintura_val = 0

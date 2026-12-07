@@ -135,6 +135,7 @@ def migrate_db():
         ('saldo_anterior', 'REAL DEFAULT 0'),
         ('saldo_anterior_obs', 'TEXT'),
         ('pintura_forma', "TEXT DEFAULT 'entrada_saida'"),
+        ('paga_mes_vencido', 'INTEGER DEFAULT 0'),
         ('pintura_n_parcelas', 'INTEGER DEFAULT 1'),
         ('pintura_mes_inicio', 'INTEGER DEFAULT 1'),
     ]:
