@@ -473,7 +473,7 @@ def inquilino_editar(id):
         set_clause = ', '.join(f'{c}=?' for c in cols)
         conn.execute(f"UPDATE inquilinos SET {set_clause} WHERE id=?", vals + [id])
         mes_vencido = 1 if request.form.get('paga_mes_vencido') else 0
-        if mes_vencido != (inquilino['paga_mes_vencido'] or 0):
+        if mes_vencido or inquilino['paga_mes_vencido']:
             abertos = conn.execute(
                 "SELECT id, mes_referencia FROM pagamentos WHERE inquilino_id=? AND status!='pago' "
                 "AND COALESCE(observacao,'') NOT IN ('pintura-inicio','pintura-fim')", (id,)
