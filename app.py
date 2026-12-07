@@ -177,27 +177,43 @@ def _encargo_form_values():
 # ─── HELPER PINTURA ───────────────────────────────────────────────────────────
 
 def _criar_pintura_payments(conn, inq_id, taxa_pintura, data_inicio, data_fim, pintura_forma='entrada_saida'):
-    if not taxa_pintura or taxa_pintura <= 0:
-        return
-    if pintura_forma == 'parcelado':
-        return
+    """Mantém as cobranças de pintura de acordo com o cadastro; as já pagas não mudam."""
+    total = taxa_pintura or 0
+    atuais = {p['observacao']: p for p in conn.execute(
+        "SELECT * FROM pagamentos WHERE inquilino_id=? AND observacao IN ('pintura-inicio','pintura-fim')",
+        (inq_id,)
+    )}
+    esperado = {}
+    if total > 0 and pintura_forma == 'entrada_saida':
+        esperado = {'pintura-inicio': (data_inicio, round(total / 2, 2)),
+                    'pintura-fim': (data_fim, round(total / 2, 2))}
+    elif total > 0 and pintura_forma == 'saida':
+        entrada = atuais.get('pintura-inicio')
+        ja_pago = entrada['taxa_pintura'] if entrada and entrada['status'] == 'pago' else 0
+        esperado = {'pintura-fim': (data_fim, round(total - ja_pago, 2))}
+
     hoje = date.today().isoformat()
-    metade = round(taxa_pintura / 2, 2)
-    for data, obs in [(data_inicio, 'pintura-inicio'), (data_fim, 'pintura-fim')]:
-        if not data:
+    for obs in ('pintura-inicio', 'pintura-fim'):
+        atual = atuais.get(obs)
+        if atual and atual['status'] == 'pago':
             continue
-        existe = conn.execute(
-            "SELECT id FROM pagamentos WHERE inquilino_id=? AND observacao=?",
-            (inq_id, obs)
-        ).fetchone()
-        if not existe:
-            status = 'atrasado' if data < hoje else 'pendente'
-            conn.execute('''
-                INSERT INTO pagamentos
-                (inquilino_id, mes_referencia, taxa_pintura, total,
-                 data_vencimento, status, observacao)
-                VALUES (?,?,?,?,?,?,?)
-            ''', (inq_id, data[:7], metade, metade, data, status, obs))
+        data, valor = esperado.get(obs, (None, 0))
+        if not data or valor <= 0:
+            # Sem data no cadastro, a cobrança existente fica como está
+            if atual and obs not in esperado:
+                conn.execute('DELETE FROM pagamentos WHERE id=?', (atual['id'],))
+            continue
+        status = 'atrasado' if data < hoje else 'pendente'
+        if atual:
+            conn.execute(
+                'UPDATE pagamentos SET mes_referencia=?, taxa_pintura=?, total=?, valor_liquido=?, '
+                'data_vencimento=?, status=? WHERE id=?',
+                (data[:7], valor, valor, valor, data, status, atual['id']))
+        else:
+            conn.execute(
+                'INSERT INTO pagamentos (inquilino_id, mes_referencia, taxa_pintura, total, '
+                'data_vencimento, status, observacao) VALUES (?,?,?,?,?,?,?)',
+                (inq_id, data[:7], valor, valor, data, status, obs))
 
 
 def _salvar_contrato(inq_id):
@@ -697,7 +713,8 @@ def pagamento_gerar():
         for iid in inquilino_ids:
             inq = conn.execute('SELECT * FROM inquilinos WHERE id=?', (iid,)).fetchone()
             existe = conn.execute(
-                'SELECT id FROM pagamentos WHERE inquilino_id=? AND mes_referencia=?',
+                "SELECT id FROM pagamentos WHERE inquilino_id=? AND mes_referencia=? "
+                "AND COALESCE(observacao,'') NOT IN ('pintura-inicio','pintura-fim')",
                 (iid, mes_ref)
             ).fetchone()
             if not existe and inq:

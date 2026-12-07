@@ -194,6 +194,7 @@
                 <label class="form-label small mb-1">Forma de cobrança</label>
                 <select name="pintura_forma" id="pintura_forma" class="form-select form-select-sm" onchange="togglePinturaForma()">
                   <option value="entrada_saida" {% if not inquilino or (inquilino.pintura_forma or 'entrada_saida') == 'entrada_saida' %}selected{% endif %}>50% na entrada e 50% na saída do contrato</option>
+                  <option value="saida" {% if inquilino and inquilino.pintura_forma == 'saida' %}selected{% endif %}>100% no final do contrato</option>
                   <option value="parcelado" {% if inquilino and inquilino.pintura_forma == 'parcelado' %}selected{% endif %}>Parcelado (igual aos outros encargos)</option>
                 </select>
               </div>
@@ -400,6 +401,13 @@ function calcPintura() {
   if (val <= 0) { div.innerHTML = ''; return; }
   const metade = (val / 2).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   let html = '<div class="mt-1">';
+  if (document.getElementById('pintura_forma').value === 'saida') {
+    const total = val.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    div.innerHTML = fim
+      ? `<span class="badge bg-warning text-dark mt-1">Saída: R$ ${total} em ${fim.split('-').reverse().join('/')}</span>`
+      : '<span class="text-muted">Informe a data de fim do contrato</span>';
+    return;
+  }
   if (inicio) html += `<span class="badge bg-info text-dark me-1"><i class="bi bi-door-open me-1"></i>Entrada: R$ ${metade} em ${inicio.split('-').reverse().join('/')}</span>`;
   if (fim) html += `<span class="badge bg-warning text-dark"><i class="bi bi-door-closed me-1"></i>Saída: R$ ${metade} em ${fim.split('-').reverse().join('/')}</span>`;
   if (!inicio && !fim) html += '<span class="text-muted">Informe as datas do contrato</span>';
@@ -409,8 +417,9 @@ function calcPintura() {
 
 function togglePinturaForma() {
   const forma = document.getElementById('pintura_forma').value;
-  document.getElementById('pintura_entrada_saida_box').classList.toggle('d-none', forma !== 'entrada_saida');
+  document.getElementById('pintura_entrada_saida_box').classList.toggle('d-none', forma === 'parcelado');
   document.getElementById('pintura_parcelado_box').classList.toggle('d-none', forma !== 'parcelado');
+  calcPintura();
   calcTotal();
   previewParcelas('pintura');
 }
@@ -447,9 +456,7 @@ function lerContrato(input) {
         el.value = d[campo];
         preenchidos.push(rotulo);
         if (campo === 'taxa_pintura' && d.pintura_forma) {
-          for (const c of ['pintura_forma', 'pintura_n_parcelas', 'pintura_mes_inicio']) {
-            form.elements[c].value = d[c];
-          }
+          form.elements['pintura_forma'].value = d.pintura_forma;
         }
       }
       const imovel = form.elements['imovel_id'];
@@ -475,7 +482,7 @@ function lerContrato(input) {
 document.addEventListener('DOMContentLoaded', function() {
   calcPintura();
   const pinturaForma = document.getElementById('pintura_forma').value;
-  document.getElementById('pintura_entrada_saida_box').classList.toggle('d-none', pinturaForma !== 'entrada_saida');
+  document.getElementById('pintura_entrada_saida_box').classList.toggle('d-none', pinturaForma === 'parcelado');
   document.getElementById('pintura_parcelado_box').classList.toggle('d-none', pinturaForma !== 'parcelado');
   previewParcelas('pintura');
   calcTotal();

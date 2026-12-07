@@ -92,9 +92,7 @@ def extrair_dados(texto):
     if pintura:
         dados['taxa_pintura'] = _numero(pintura.group(1))
         if data_fim and re.search(r'(?:final|t[ée]rmino|fim)\s+do\s+contrato', pintura.group(2), re.IGNORECASE):
-            dados['pintura_forma'] = 'parcelado'
-            dados['pintura_n_parcelas'] = 1
-            dados['pintura_mes_inicio'] = int(data_fim[5:7])
+            dados['pintura_forma'] = 'saida'
 
     condominio = busca(VALOR + r'\s*(?:\([^)]*\))?[^.]{0,60}?condom[íi]nio')
     if condominio:
