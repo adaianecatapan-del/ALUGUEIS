@@ -93,7 +93,7 @@
           <div class="row g-3">
             <div class="col-12">
               <label class="form-label fw-semibold">Imóvel</label>
-              <select name="imovel_id" class="form-select">
+              <select name="imovel_id" class="form-select" data-filtro>
                 <option value="">— Selecione —</option>
                 {% for im in imoveis %}
                 <option value="{{ im.id }}"
@@ -455,7 +455,7 @@ function lerContrato(input) {
       const imovel = form.elements['imovel_id'];
       if (d.apto && !imovel.value) {
         const iguais = [...imovel.options].filter(o => new RegExp(`\\b${d.apto}\\b`).test(o.text));
-        if (iguais.length === 1) { imovel.value = iguais[0].value; preenchidos.push('Imóvel'); }
+        if (iguais.length === 1) { imovel.value = iguais[0].value; imovel.dispatchEvent(new Event('change')); preenchidos.push('Imóvel'); }
       }
       togglePinturaForma();
       calcPintura();

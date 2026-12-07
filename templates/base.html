@@ -93,6 +93,77 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// <select data-filtro> vira um campo em que se digita para filtrar as opções
+document.querySelectorAll('select[data-filtro]').forEach(select => {
+  const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const caixa = document.createElement('div');
+  caixa.className = 'position-relative';
+  const campo = document.createElement('input');
+  campo.className = 'form-select';
+  campo.placeholder = 'Digite para filtrar...';
+  campo.autocomplete = 'off';
+  const lista = document.createElement('div');
+  lista.className = 'list-group position-absolute w-100 shadow d-none';
+  lista.style.cssText = 'z-index:1050; max-height:320px; overflow-y:auto';
+  select.after(caixa);
+  caixa.append(campo, lista);
+  select.classList.add('d-none');
+  let marcado = 0;
+
+  const textoAtual = () => select.value ? select.selectedOptions[0].text.trim() : '';
+  const fechar = () => lista.classList.add('d-none');
+  const escolher = opcao => {
+    select.value = opcao.value;
+    select.dispatchEvent(new Event('change'));
+    fechar();
+  };
+  const filtradas = () => {
+    const busca = campo.value === textoAtual() ? '' : semAcento(campo.value.trim());
+    return [...select.options].filter(o => o.value && semAcento(o.text).includes(busca));
+  };
+  const mostrar = () => {
+    const opcoes = filtradas();
+    marcado = Math.max(0, Math.min(marcado, opcoes.length - 1));
+    lista.replaceChildren(...opcoes.map((o, i) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'list-group-item list-group-item-action' + (i === marcado ? ' active' : '');
+      item.textContent = o.text.trim();
+      item.addEventListener('mousedown', e => { e.preventDefault(); escolher(o); });
+      return item;
+    }));
+    if (!opcoes.length) lista.innerHTML = '<div class="list-group-item text-muted">Nada encontrado</div>';
+    lista.classList.remove('d-none');
+    lista.querySelector('.active')?.scrollIntoView({block: 'nearest'});
+  };
+
+  campo.value = textoAtual();
+  campo.addEventListener('focus', () => { campo.select(); marcado = 0; mostrar(); });
+  campo.addEventListener('click', mostrar);
+  campo.addEventListener('input', () => { marcado = 0; mostrar(); });
+  campo.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      marcado += e.key === 'ArrowDown' ? 1 : -1;
+      mostrar();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const opcao = filtradas()[marcado];
+      if (opcao && !lista.classList.contains('d-none')) escolher(opcao);
+    } else if (e.key === 'Escape') {
+      campo.value = textoAtual();
+      fechar();
+    }
+  });
+  campo.addEventListener('blur', () => {
+    if (!campo.value.trim()) select.value = '';
+    campo.value = textoAtual();
+    fechar();
+  });
+  select.addEventListener('change', () => campo.value = textoAtual());
+});
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
