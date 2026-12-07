@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, jso
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash
 from database import get_db, init_db, migrate_db, atualizar_status_pagamentos
+from contrato import ler_texto, extrair_dados
 from datetime import date, datetime, timedelta
 import calendar
 import os
@@ -1242,6 +1243,23 @@ def api_igpm():
         return jsonify({'ok': True, 'percentual': round(percentual, 2), 'meses': len(dados)})
     except Exception as e:
         return jsonify({'ok': False, 'erro': str(e)})
+
+
+@app.route('/api/ler-contrato', methods=['POST'])
+def api_ler_contrato():
+    arquivo = request.files.get('contrato_arquivo')
+    if not arquivo or not arquivo.filename:
+        return jsonify({'erro': 'Nenhum arquivo enviado.'}), 400
+    try:
+        dados = extrair_dados(ler_texto(arquivo.filename, arquivo.read()))
+    except ValueError as e:
+        return jsonify({'erro': str(e)}), 400
+    except Exception:
+        app.logger.exception('Falha ao ler contrato')
+        return jsonify({'erro': 'Não consegui ler este arquivo.'}), 400
+    if not dados:
+        return jsonify({'erro': 'Não encontrei dados no contrato (se for foto ou escaneado, não há texto para ler).'}), 400
+    return jsonify(dados)
 
 
 @app.route('/api/inquilino/<int:id>')

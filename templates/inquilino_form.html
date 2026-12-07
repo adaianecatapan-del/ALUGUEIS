@@ -128,8 +128,9 @@
             </div>
             {% endif %}
             <div class="col-12">
-              <label class="form-label fw-semibold">Anexar contrato (PDF ou imagem)</label>
-              <input type="file" name="contrato_arquivo" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+              <label class="form-label fw-semibold">Anexar contrato (Word, PDF ou imagem)</label>
+              <input type="file" name="contrato_arquivo" class="form-control" accept=".docx,.pdf,.jpg,.jpeg,.png" onchange="lerContrato(this)">
+              <div id="contrato_aviso" class="small mt-2 text-muted">Word ou PDF com texto preenche o cadastro automaticamente.</div>
               {% if inquilino and inquilino.contrato_arquivo %}
               <div class="form-text">
                 <i class="bi bi-paperclip"></i>
@@ -412,6 +413,63 @@ function togglePinturaForma() {
   document.getElementById('pintura_parcelado_box').classList.toggle('d-none', forma !== 'parcelado');
   calcTotal();
   previewParcelas('pintura');
+}
+
+const CADASTRO_NOVO = {{ 'false' if inquilino else 'true' }};
+const CAMPOS_CONTRATO = {
+  nome: 'Nome', cpf: 'CPF/CNPJ', telefone: 'Telefone', email: 'E-mail',
+  data_inicio: 'Início', data_fim: 'Fim', dia_vencimento: 'Vencimento',
+  aluguel: 'Aluguel', taxa_pintura: 'Pintura', observacao: 'Observações'
+};
+
+function lerContrato(input) {
+  const aviso = document.getElementById('contrato_aviso');
+  if (!input.files.length) return;
+  const corpo = new FormData();
+  corpo.append('contrato_arquivo', input.files[0]);
+  aviso.className = 'small mt-2 text-muted';
+  aviso.textContent = 'Lendo o contrato...';
+  fetch('/api/ler-contrato', {method: 'POST', body: corpo})
+    .then(r => r.json())
+    .then(d => {
+      if (d.erro) {
+        aviso.className = 'small mt-2 text-warning-emphasis';
+        aviso.textContent = d.erro + ' O arquivo será anexado ao salvar.';
+        return;
+      }
+      const form = input.form;
+      const preenchidos = [];
+      // Em cadastro existente só completa o que está vazio, para não apagar ajustes já feitos
+      const vazio = el => CADASTRO_NOVO || !el.value || el.value === '0' || el.value === '0.0';
+      for (const [campo, rotulo] of Object.entries(CAMPOS_CONTRATO)) {
+        const el = form.elements[campo];
+        if (d[campo] === undefined || !el || !vazio(el)) continue;
+        el.value = d[campo];
+        preenchidos.push(rotulo);
+        if (campo === 'taxa_pintura' && d.pintura_forma) {
+          for (const c of ['pintura_forma', 'pintura_n_parcelas', 'pintura_mes_inicio']) {
+            form.elements[c].value = d[c];
+          }
+        }
+      }
+      const imovel = form.elements['imovel_id'];
+      if (d.apto && !imovel.value) {
+        const iguais = [...imovel.options].filter(o => new RegExp(`\\b${d.apto}\\b`).test(o.text));
+        if (iguais.length === 1) { imovel.value = iguais[0].value; preenchidos.push('Imóvel'); }
+      }
+      togglePinturaForma();
+      calcPintura();
+      calcTotal();
+      aviso.className = 'small mt-2 text-success';
+      aviso.textContent = preenchidos.length
+        ? 'Preenchido pelo contrato: ' + preenchidos.join(', ') + '. Confira antes de salvar.'
+        : 'Os campos já estavam preenchidos; nada foi alterado.';
+      if (!imovel.value) aviso.textContent += ' Escolha o imóvel na lista.';
+    })
+    .catch(() => {
+      aviso.className = 'small mt-2 text-warning-emphasis';
+      aviso.textContent = 'Não consegui ler o contrato agora.';
+    });
 }
 
 document.addEventListener('DOMContentLoaded', function() {
