@@ -86,6 +86,35 @@ PARCELA_COL = {
 }
 
 
+def _lancamentos_extrato(conn, inquilino):
+    """Lançamentos do extrato, abrindo com o débito anterior e baixando os abatimentos."""
+    lancamentos = [dict(l) for l in conn.execute(
+        'SELECT * FROM extrato_lancamentos WHERE inquilino_id=?', (inquilino['id'],)
+    )]
+    abatimentos = conn.execute(
+        'SELECT * FROM pagamentos WHERE inquilino_id=? AND abatimento_saldo_anterior > 0',
+        (inquilino['id'],)
+    ).fetchall()
+    for p in abatimentos:
+        ano, mes = p['mes_referencia'].split('-')
+        lancamentos.append({
+            'id': None, 'debito': 0, 'credito': p['abatimento_saldo_anterior'],
+            'data': p['data_pagamento'] or p['data_vencimento'] or '',
+            'descricao': f'Abatimento do débito anterior (ref {mes}/{ano})',
+        })
+    lancamentos.sort(key=lambda l: l['data'])
+
+    # saldo_anterior já vem descontado dos abatimentos, por isso são somados de volta
+    original = (inquilino['saldo_anterior'] or 0) + sum(p['abatimento_saldo_anterior'] for p in abatimentos)
+    if original > 0:
+        obs = inquilino['saldo_anterior_obs']
+        lancamentos.insert(0, {
+            'id': None, 'data': '', 'debito': original, 'credito': 0,
+            'descricao': 'Débito anterior' + (f' ({obs})' if obs else ''),
+        })
+    return lancamentos
+
+
 def _calc_linhas_extrato(lancamentos):
     """Calcula saldo acumulado e agrupa visualmente por mês (para zebrar linhas do mesmo mês)."""
     linhas = []
@@ -474,9 +503,7 @@ def inquilino_extrato(id):
         flash('Lançamento adicionado!', 'success')
         return redirect(url_for('inquilino_extrato', id=id))
 
-    lancamentos = conn.execute(
-        'SELECT * FROM extrato_lancamentos WHERE inquilino_id=? ORDER BY data, id', (id,)
-    ).fetchall()
+    lancamentos = _lancamentos_extrato(conn, inquilino)
     conn.close()
 
     linhas, saldo = _calc_linhas_extrato(lancamentos)
@@ -599,9 +626,7 @@ def inquilino_extrato_imprimir(id):
         conn.close()
         flash('Inquilino não encontrado.', 'warning')
         return redirect(url_for('inquilinos'))
-    lancamentos = conn.execute(
-        'SELECT * FROM extrato_lancamentos WHERE inquilino_id=? ORDER BY data, id', (id,)
-    ).fetchall()
+    lancamentos = _lancamentos_extrato(conn, inquilino)
     conn.close()
 
     linhas, saldo = _calc_linhas_extrato(lancamentos)
