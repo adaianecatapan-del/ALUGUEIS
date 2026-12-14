@@ -37,6 +37,7 @@
         <label class="form-label small fw-semibold mb-1">Status</label>
         <select name="status" class="form-select form-select-sm">
           <option value="">Todos</option>
+          <option value="aberto" {% if filtro_status == 'aberto' %}selected{% endif %}>Em aberto</option>
           <option value="pendente" {% if filtro_status == 'pendente' %}selected{% endif %}>Pendente</option>
           <option value="pago" {% if filtro_status == 'pago' %}selected{% endif %}>Pago</option>
           <option value="atrasado" {% if filtro_status == 'atrasado' %}selected{% endif %}>Atrasado</option>

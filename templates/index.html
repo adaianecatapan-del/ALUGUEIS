@@ -10,7 +10,7 @@
 <!-- Cards de resumo -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">
-    <div class="card card-stat h-100" style="border-color:#0d6efd">
+    <a href="{{ url_for('imoveis') }}" class="card card-stat h-100 text-decoration-none text-reset" style="border-color:#0d6efd">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center">
           <div>
@@ -20,10 +20,10 @@
           <i class="bi bi-building fs-2 text-primary opacity-50"></i>
         </div>
       </div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-3">
-    <div class="card card-stat h-100" style="border-color:#198754">
+    <a href="{{ url_for('inquilinos') }}" class="card card-stat h-100 text-decoration-none text-reset" style="border-color:#198754">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center">
           <div>
@@ -33,10 +33,10 @@
           <i class="bi bi-people fs-2 text-success opacity-50"></i>
         </div>
       </div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-3">
-    <div class="card card-stat h-100" style="border-color:#ffc107">
+    <a href="{{ url_for('pagamentos', status='aberto') }}" class="card card-stat h-100 text-decoration-none text-reset" style="border-color:#ffc107">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center">
           <div>
@@ -46,10 +46,10 @@
           <i class="bi bi-clock fs-2 text-warning opacity-50"></i>
         </div>
       </div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-3">
-    <div class="card card-stat h-100" style="border-color:#dc3545">
+    <a href="{{ url_for('pagamentos', status='aberto') }}" class="card card-stat h-100 text-decoration-none text-reset" style="border-color:#dc3545">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center">
           <div>
@@ -59,7 +59,7 @@
           <i class="bi bi-cash-stack fs-2 text-danger opacity-50"></i>
         </div>
       </div>
-    </div>
+    </a>
   </div>
 </div>
 
@@ -74,7 +74,7 @@
       <div class="card-body p-0">
         <ul class="list-group list-group-flush">
           {% for a in alertas %}
-          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+          <a href="{{ url_for('pagamentos', inquilino_id=a.inquilino_id, mes=a.mes_referencia) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
             <div>
               <strong>{{ a.nome }}</strong>
               <br><small class="text-muted">{{ a.endereco }}</small>
@@ -83,7 +83,7 @@
               <span class="badge badge-pendente">{{ a.data_vencimento }}</span>
               <br><small class="text-success fw-bold">R$ {{ "%.2f"|format(a.total) }}</small>
             </div>
-          </li>
+          </a>
           {% endfor %}
         </ul>
       </div>
@@ -101,7 +101,7 @@
       <div class="card-body p-0">
         <ul class="list-group list-group-flush">
           {% for a in atrasados %}
-          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+          <a href="{{ url_for('pagamentos', inquilino_id=a.inquilino_id, mes=a.mes_referencia) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
             <div>
               <strong>{{ a.nome }}</strong>
               <br><small class="text-muted">Ref: {{ a.mes_referencia }} | Venc: {{ a.data_vencimento }}</small>
@@ -110,7 +110,7 @@
               <span class="badge badge-atrasado">ATRASADO</span>
               <br><small class="text-danger fw-bold">R$ {{ "%.2f"|format(a.total) }}</small>
             </div>
-          </li>
+          </a>
           {% endfor %}
         </ul>
       </div>
@@ -128,13 +128,13 @@
       <div class="card-body p-0">
         <ul class="list-group list-group-flush">
           {% for s in saldos_anteriores %}
-          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+          <li class="list-group-item list-group-item-action position-relative d-flex justify-content-between align-items-center py-3">
             <div>
-              <strong>{{ s.nome }}</strong>
+              <a href="{{ url_for('inquilino_extrato', id=s.id) }}" class="stretched-link text-reset text-decoration-none fw-bold">{{ s.nome }}</a>
               <br><small class="text-muted">{{ s.endereco or '—' }}{% if s.saldo_anterior_obs %} · {{ s.saldo_anterior_obs }}{% endif %}</small>
             </div>
             <div class="text-end">
-              <a href="{{ url_for('inquilino_editar', id=s.id) }}" class="small">editar</a>
+              <a href="{{ url_for('inquilino_editar', id=s.id) }}" class="small position-relative" style="z-index:2">editar</a>
               <br><span class="text-danger fw-bold">R$ {{ "%.2f"|format(s.saldo_anterior) }}</span>
             </div>
           </li>
@@ -155,7 +155,7 @@
       <div class="card-body p-0">
         <ul class="list-group list-group-flush">
           {% for c in contratos_vencendo %}
-          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+          <a href="{{ url_for('inquilino_editar', id=c.id) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
             <div>
               <strong>{{ c.nome }}</strong>
               <br><small class="text-muted">{{ c.endereco or '—' }}</small>
@@ -163,9 +163,9 @@
             <div class="text-end">
               <span class="badge bg-info text-dark">{{ c.data_fim }}</span>
               <br>
-              <a href="{{ url_for('inquilino_editar', id=c.id) }}" class="small">Ver contrato</a>
+              <span class="small text-primary">Ver contrato</span>
             </div>
-          </li>
+          </a>
           {% endfor %}
         </ul>
       </div>
@@ -205,8 +205,8 @@
             </thead>
             <tbody>
               {% for p in ultimos_pagos %}
-              <tr>
-                <td>{{ p.nome }}</td>
+              <tr style="cursor:pointer" onclick="location.href=this.querySelector('a').href">
+                <td><a href="{{ url_for('pagamentos', inquilino_id=p.inquilino_id, mes=p.mes_referencia) }}" class="text-reset text-decoration-none">{{ p.nome }}</a></td>
                 <td>{{ p.mes_referencia }}</td>
                 <td>{{ p.data_pagamento }}</td>
                 <td class="text-end text-success fw-bold">R$ {{ "%.2f"|format(p.total) }}</td>

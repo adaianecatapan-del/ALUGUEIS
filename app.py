@@ -696,7 +696,9 @@ def pagamentos():
     if filtro_mes:
         query += ' AND p.mes_referencia = ?'
         params.append(filtro_mes)
-    if filtro_status:
+    if filtro_status == 'aberto':
+        query += " AND p.status IN ('pendente','atrasado')"
+    elif filtro_status:
         query += ' AND p.status = ?'
         params.append(filtro_status)
     query += '''
